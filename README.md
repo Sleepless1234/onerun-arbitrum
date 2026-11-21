@@ -211,7 +211,7 @@ Still missing:
 - [ ] **Live demo hosting** (e.g. Vercel — the app is a static Vite build in `app/dist/`)
 - [ ] **Demo video** (record from the script; must show the full loop incl. the on-chain tx)
 - [ ] **Pitch video** (separate HackQuest field)
-- [ ] **Cover image** for the HackQuest project page
+- [x] **Cover image** for the HackQuest project page — done 21 Nov 22:31 WIB (`cover.png`, committed)
 - [ ] **HackQuest account + registration** (deadline 5 Dec 2026 per brief — verify on the listing)
 - [ ] **Public GitHub repo push** (agent does not push; the repo is git-ready)
 - [ ] **Submission** before 6 Dec 2026 (per brief — verify on the listing)
