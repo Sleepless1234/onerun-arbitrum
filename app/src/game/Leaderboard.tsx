@@ -1,18 +1,23 @@
 /**
- * Today's leaderboard: rank, name, escaped/fell badge, score. The current
- * player's row is highlighted.
+ * On-chain leaderboard: rank, wallet address (truncated), score. The
+ * connected player's row is highlighted. Entries come straight from the
+ * OneRunLeaderboard contract (getDayScores / getAllTimeScores), sorted
+ * client-side. The contract stores scores only — there is no
+ * escaped/fell badge on-chain.
  */
-import type { LeaderboardEntry } from '../../shared/api';
+import type { Address } from 'viem';
+import { explorerAddressUrl, shortAddress, type BoardEntry } from '../lib/chain';
 
 type Props = {
-  entries: LeaderboardEntry[];
-  username: string | null;
+  entries: BoardEntry[];
+  /** Connected wallet, or null. */
+  wallet: Address | null;
   limit?: number;
 };
 
 const RANK_COLORS = ['#f5b942', '#d7dde3', '#d97b2f'];
 
-export function Leaderboard({ entries, username, limit }: Props) {
+export function Leaderboard({ entries, wallet, limit }: Props) {
   const shown = limit !== undefined ? entries.slice(0, limit) : entries;
   if (shown.length === 0) {
     return (
@@ -24,11 +29,11 @@ export function Leaderboard({ entries, username, limit }: Props) {
   return (
     <ol className="w-full divide-y divide-[#3a2b1c]">
       {shown.map((entry) => {
-        const isYou = username !== null && entry.username === username;
+        const isYou = wallet !== null && entry.address.toLowerCase() === wallet.toLowerCase();
         const rankColor = RANK_COLORS[entry.rank - 1] ?? '#c9b18c';
         return (
           <li
-            key={entry.username}
+            key={entry.address}
             className={`flex items-center gap-3 px-2 py-2 ${
               isYou ? 'rounded-lg bg-[#3a2b1c]' : ''
             }`}
@@ -39,19 +44,15 @@ export function Leaderboard({ entries, username, limit }: Props) {
             >
               {entry.rank}
             </span>
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[#f4e3c8]">
-              {entry.username}
-              {isYou && <span className="ml-1.5 text-[#f5b942]">(you)</span>}
-            </span>
-            <span
-              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide ${
-                entry.escaped
-                  ? 'bg-[#2e4a2a] text-[#a8dba0]'
-                  : 'bg-[#4a2a2a] text-[#e8a0a0]'
-              }`}
+            <a
+              href={explorerAddressUrl(entry.address)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-w-0 flex-1 truncate font-mono text-sm font-semibold text-[#f4e3c8] hover:text-[#f5b942]"
             >
-              {entry.escaped ? 'ESCAPED' : 'FELL'}
-            </span>
+              {shortAddress(entry.address)}
+              {isYou && <span className="ml-1.5 font-sans text-[#f5b942]">(you)</span>}
+            </a>
             <span className="w-14 shrink-0 text-right text-sm font-extrabold text-[#f4e3c8] tabular-nums">
               {entry.score}
             </span>

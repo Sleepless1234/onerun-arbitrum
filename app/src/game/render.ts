@@ -3,7 +3,7 @@
  * (no image assets), in a warm lantern-lit palette: deep charcoal-brown
  * stone, amber gold, soft cream. Calm and crafted, never generic.
  */
-import { tileAt, type Tile } from '../../shared/dungeon';
+import { tileAt, type Tile } from '../shared/dungeon';
 import type { GameState } from './engine';
 
 export type Floater = {

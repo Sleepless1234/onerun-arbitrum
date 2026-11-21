@@ -1,8 +1,9 @@
 /**
- * UI smoke test: mounts the real <App /> in jsdom (offline mode — the
- * /api/init fetch rejects, exactly like local dev) and walks the
- * start -> play flow with real DOM events. This catches wiring crashes
- * that the pure-logic tests cannot; it does not verify canvas pixels.
+ * UI smoke test: mounts the real <App /> in jsdom (offline practice mode —
+ * the contracts are not configured in deployment.json, exactly like a
+ * fresh checkout) and walks the start -> play flow with real DOM events.
+ * This catches wiring crashes that the pure-logic tests cannot; it does
+ * not verify canvas pixels.
  *
  * @vitest-environment jsdom
  */
@@ -10,14 +11,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { App } from './App';
-
-vi.mock('@devvit/web/client', () => ({
-  context: {},
-  requestExpandedMode: vi.fn(),
-  navigateTo: vi.fn(),
-  showShareSheet: vi.fn().mockResolvedValue(undefined),
-  showToast: vi.fn(),
-}));
 
 class ResizeObserverStub {
   observe(): void {}
@@ -40,13 +33,12 @@ function findButton(container: HTMLElement, text: string): HTMLButtonElement {
   return found;
 }
 
-describe('App smoke test (offline mode)', () => {
+describe('App smoke test (offline practice mode)', () => {
   let container: HTMLDivElement;
   let root: Root | null = null;
 
   beforeEach(() => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
     vi.stubGlobal('ResizeObserver', ResizeObserverStub);
     container = document.createElement('div');
     document.body.appendChild(container);
@@ -71,7 +63,7 @@ describe('App smoke test (offline mode)', () => {
     });
     await flush();
 
-    // Start screen (offline practice mode).
+    // Start screen (offline practice mode — no contracts configured).
     expect(container.textContent).toContain('ONE RUN');
     expect(container.textContent).toContain('Enter the dungeon');
     expect(container.textContent).toContain('Practice mode');

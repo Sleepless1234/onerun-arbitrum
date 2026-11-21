@@ -25,8 +25,8 @@ import {
   type Pickup,
   type Point,
   type Tile,
-} from '../../shared/dungeon';
-import type { DailyModifier } from '../../shared/modifiers';
+} from '../shared/dungeon';
+import type { DailyModifier } from '../shared/modifiers';
 import {
   BLAST_DAMAGE,
   COMBO_WINDOW_TURNS,
@@ -37,7 +37,7 @@ import {
   hpBonus,
   killScore,
   turnBonus,
-} from '../../shared/scoring';
+} from '../shared/scoring';
 
 export type GamePhase = 'playing' | 'won' | 'dead';
 

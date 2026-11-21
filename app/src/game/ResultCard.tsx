@@ -1,38 +1,65 @@
 /**
- * The end-of-run result card: score breakdown, rank and leaderboard gaps,
- * streak status, near-miss lines, tomorrow's teaser, and share / discuss
- * actions. This is the hook that pulls players back tomorrow.
+ * The end-of-run result card: score breakdown, on-chain submission
+ * (commit → reveal), rank and leaderboard gaps, streak status,
+ * near-miss lines, tomorrow's teaser, and share actions. This is the
+ * hook that pulls players back tomorrow.
  */
-import type { DailyModifier } from '../../shared/modifiers';
-import type { SubmitResponse } from '../../shared/api';
+import { useState } from 'react';
+import type { Hex } from 'viem';
+import type { DailyModifier } from '../shared/modifiers';
+import { explorerTxUrl } from '../lib/chain';
 import { distanceToExit, distanceToSecret, type GameState } from './engine';
-import { safeNavigateTo, safeShare } from '../lib/effects';
+import { safeShare } from '../lib/effects';
+
+export type OnChainSubmit = {
+  status: 'idle' | 'committing' | 'revealing' | 'done' | 'error';
+  rank: number | null;
+  streak: number | null;
+  isNewBest: boolean | null;
+  totalPlayers: number | null;
+  behindLeader: number | null;
+  behindNext: number | null;
+  error: string | null;
+  txHash: Hex | null;
+};
+
+export type BadgeState = {
+  /** Streak >= 7 and no badge claimed yet. */
+  eligible: boolean;
+  claimed: boolean;
+  claiming: boolean;
+  onClaim: () => void;
+};
 
 type Props = {
   state: GameState;
-  submit: SubmitResponse | null;
-  /** Total players on today's board (from the leaderboard response). */
-  totalPlayers: number | null;
+  submit: OnChainSubmit;
+  onSubmit: () => void;
+  walletConnected: boolean;
+  connecting: boolean;
+  onConnect: () => void;
   tomorrow: DailyModifier;
-  postUrl: string | null;
   shareText: string;
+  /** True when the contract is unreachable or not deployed yet. */
   offline: boolean;
-  /** Shown when the run was not submitted and the player is not offline. */
-  note: string | null;
+  badge: BadgeState | null;
 };
 
 export function ResultCard({
   state,
   submit,
-  totalPlayers,
+  onSubmit,
+  walletConnected,
+  connecting,
+  onConnect,
   tomorrow,
-  postUrl,
   shareText,
   offline,
-  note,
+  badge,
 }: Props) {
   const won = state.phase === 'won';
   const { breakdown } = state;
+  const [shareNote, setShareNote] = useState('');
 
   const rows: { label: string; value: number }[] = [
     { label: 'Monsters slain', value: breakdown.kills },
@@ -46,6 +73,19 @@ export function ResultCard({
   const stepsFromExit = won ? null : distanceToExit(state);
   const secretDist = state.secretRevealed ? null : distanceToSecret(state);
   const hasSecret = state.dungeon.secret !== null;
+
+  const busy = submit.status === 'committing' || submit.status === 'revealing';
+
+  const handleShare = async () => {
+    const result = await safeShare(shareText);
+    setShareNote(
+      result === 'shared'
+        ? ''
+        : result === 'copied'
+          ? 'Result copied to clipboard.'
+          : 'Could not share this result.'
+    );
+  };
 
   return (
     <div className="w-full">
@@ -84,11 +124,12 @@ export function ResultCard({
         )}
       </div>
 
-      {submit && submit.accepted && submit.rank !== null && (
+      {/* On-chain submission status */}
+      {!offline && submit.status === 'done' && submit.rank !== null && (
         <div className="mt-3 rounded-xl bg-[#241b13] px-4 py-3 text-center">
           <div className="text-lg font-extrabold text-[#f4e3c8]">
             #{submit.rank}
-            {totalPlayers !== null && ` of ${totalPlayers}`} today
+            {submit.totalPlayers !== null && ` of ${submit.totalPlayers}`} today
           </div>
           {submit.rank === 1 ? (
             <p className="mt-0.5 text-sm text-[#f5b942]">You lead today&apos;s board.</p>
@@ -101,37 +142,103 @@ export function ResultCard({
                 ` · ${submit.behindNext} pts behind the next player`}
             </p>
           )}
-          <p className="mt-1.5 text-sm text-[#f4e3c8]">
-            {submit.streak > 1 ? (
-              <>
-                <span className="font-extrabold text-[#f5b942]">{submit.streak}-day streak.</span>{' '}
-                Come back tomorrow to keep it alive.
-              </>
-            ) : (
-              <>
-                <span className="font-extrabold text-[#f5b942]">Streak started — day 1.</span>{' '}
-                Come back tomorrow to keep it alive.
-              </>
-            )}
+          {submit.isNewBest === false && (
+            <p className="mt-1 text-sm text-[#c9b18c]">
+              Not a new best — your earlier run today still stands.
+            </p>
+          )}
+          {submit.streak !== null && (
+            <p className="mt-1.5 text-sm text-[#f4e3c8]">
+              {submit.streak > 1 ? (
+                <>
+                  <span className="font-extrabold text-[#f5b942]">{submit.streak}-day streak.</span>{' '}
+                  Come back tomorrow to keep it alive.
+                </>
+              ) : (
+                <>
+                  <span className="font-extrabold text-[#f5b942]">Streak started — day 1.</span>{' '}
+                  Come back tomorrow to keep it alive.
+                </>
+              )}
+            </p>
+          )}
+          {submit.txHash && (
+            <a
+              href={explorerTxUrl(submit.txHash)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 inline-block text-xs font-semibold text-[#f5b942] underline"
+            >
+              View on Arbiscan
+            </a>
+          )}
+        </div>
+      )}
+
+      {!offline && submit.status === 'error' && (
+        <p className="mt-3 rounded-xl bg-[#241b13] px-4 py-3 text-center text-sm text-[#e8a0a0]">
+          {submit.error ?? 'The on-chain submission failed. You can try again.'}
+        </p>
+      )}
+
+      {!offline && submit.status !== 'done' && (
+        <div className="mt-3">
+          {walletConnected ? (
+            <button
+              type="button"
+              className="w-full rounded-xl bg-[#f5b942] py-3 text-base font-extrabold text-[#17120e] shadow-[0_2px_0_#8a6414] transition active:translate-y-px disabled:opacity-60 disabled:pointer-events-none"
+              disabled={busy}
+              onClick={onSubmit}
+            >
+              {submit.status === 'committing'
+                ? 'Step 1 of 2: committing…'
+                : submit.status === 'revealing'
+                  ? 'Step 2 of 2: revealing…'
+                  : 'Submit score on-chain'}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="w-full rounded-xl bg-[#f5b942] py-3 text-base font-extrabold text-[#17120e] shadow-[0_2px_0_#8a6414] transition active:translate-y-px disabled:opacity-60 disabled:pointer-events-none"
+              disabled={connecting}
+              onClick={onConnect}
+            >
+              {connecting ? 'Connecting wallet…' : 'Connect wallet to submit your score'}
+            </button>
+          )}
+          <p className="mt-2 text-center text-xs text-[#8a7355]">
+            Two small transactions on Arbitrum Sepolia: a commit, then a reveal. Only your
+            best score each day is kept.
           </p>
         </div>
       )}
 
-      {submit && !submit.accepted && (
+      {badge && badge.eligible && (
+        <div className="mt-3 rounded-xl border border-[#f5b942] bg-[#241b13] px-4 py-3 text-center">
+          <div className="text-sm font-extrabold text-[#f5b942]">7-day streak — badge unlocked!</div>
+          <p className="mt-0.5 text-sm text-[#c9b18c]">
+            Claim your soulbound Streak Badge. It can never be transferred.
+          </p>
+          <button
+            type="button"
+            className="mt-2 w-full rounded-xl bg-[#3a2b1c] py-2.5 text-sm font-extrabold text-[#f4e3c8] shadow-[0_2px_0_#17120e] transition active:translate-y-px disabled:opacity-60 disabled:pointer-events-none"
+            disabled={badge.claiming}
+            onClick={badge.onClaim}
+          >
+            {badge.claiming ? 'Claiming…' : 'Claim Streak Badge'}
+          </button>
+        </div>
+      )}
+
+      {badge && badge.claimed && (
         <p className="mt-3 rounded-xl bg-[#241b13] px-4 py-3 text-center text-sm text-[#c9b18c]">
-          {submit.message ?? 'This run could not be recorded on the leaderboard.'}
+          Streak Badge claimed — it lives in your wallet, soulbound.
         </p>
       )}
 
       {offline && (
         <p className="mt-3 rounded-xl bg-[#241b13] px-4 py-3 text-center text-sm text-[#c9b18c]">
-          Practice run — open this post on Reddit to join today&apos;s leaderboard.
-        </p>
-      )}
-
-      {!offline && !submit && note && (
-        <p className="mt-3 rounded-xl bg-[#241b13] px-4 py-3 text-center text-sm text-[#c9b18c]">
-          {note}
+          Practice run — the on-chain leaderboard is unavailable right now.
         </p>
       )}
 
@@ -171,26 +278,18 @@ export function ResultCard({
         </div>
         <div className="mt-1 text-base font-extrabold text-[#f5b942]">{tomorrow.name}</div>
         <p className="mt-0.5 text-sm text-[#c9b18c]">{tomorrow.description}</p>
-        <p className="mt-2 text-xs text-[#8a7355]">One run per day — a fresh dungeon every morning.</p>
+        <p className="mt-2 text-xs text-[#8a7355]">A fresh dungeon every morning — come back to keep your streak.</p>
       </div>
 
       <div className="mt-4 flex flex-col gap-2">
         <button
           type="button"
-          className="w-full rounded-xl bg-[#f5b942] py-3 text-base font-extrabold text-[#17120e] shadow-[0_2px_0_#8a6414] transition active:translate-y-px"
-          onClick={() => void safeShare(shareText)}
+          className="w-full rounded-xl bg-[#3a2b1c] py-3 text-base font-bold text-[#f4e3c8] shadow-[0_2px_0_#17120e] transition active:translate-y-px"
+          onClick={() => void handleShare()}
         >
           Share my result
         </button>
-        {postUrl && (
-          <button
-            type="button"
-            className="w-full rounded-xl bg-[#3a2b1c] py-3 text-base font-bold text-[#f4e3c8] shadow-[0_2px_0_#17120e] transition active:translate-y-px"
-            onClick={() => safeNavigateTo(postUrl)}
-          >
-            Discuss in the comments
-          </button>
-        )}
+        {shareNote && <p className="text-center text-xs text-[#c9b18c]">{shareNote}</p>}
       </div>
     </div>
   );

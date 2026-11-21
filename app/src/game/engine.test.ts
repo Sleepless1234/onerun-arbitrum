@@ -7,9 +7,9 @@
  * ends).
  */
 import { describe, expect, it } from 'vitest';
-import { bfsPath, generateDailyDungeon } from '../../shared/dungeon';
-import { modifierForDay } from '../../shared/modifiers';
-import { addDays } from '../../shared/seed';
+import { bfsPath, generateDailyDungeon } from '../shared/dungeon';
+import { modifierForDay } from '../shared/modifiers';
+import { addDays } from '../shared/seed';
 import {
   createGame,
   tryMove,
