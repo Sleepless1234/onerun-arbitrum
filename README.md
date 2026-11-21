@@ -10,13 +10,13 @@ as wallet onboarding — targeting **Best Promising Products**, with the Open
 category as a stretch. There is no gaming track in this format; see
 [research.md](research.md) for the evidence behind that positioning.
 
-> **Deployment status: PENDING FUNDING (not yet deployed to Arbitrum Sepolia).**
-> The throwaway deployer wallet
-> `0x385CcA02e8F87c08Dd8ab12C4447F10fa5fd5BDd` holds 0 Sepolia ETH and
-> 0 Arbitrum Sepolia ETH (verified via public RPC 21 Nov 2026). The parent
-> agent is handling a Google Cloud faucet claim for Sepolia ETH to that
-> address; once it lands, bridge part of it to Arbitrum Sepolia (or claim
-> the Arbitrum Sepolia faucet directly) and run the deploy script below.
+> **Deployment status: DEPLOYED to Arbitrum Sepolia (chain 421614) on 21 Nov 2026 22:26 WIB.**
+> OneRunLeaderboard: `0x14cAa6B29463583E05d15cF6Ad662f6092a1Edf4`
+> StreakBadge: `0xb06e3bABa413Ac2DE2339BF5AE5f59f1B437f608`
+> Both contracts Sourcify-verified (exact_match). Seed commitments
+> pre-committed for days 20779–20808. Deployer
+> `0x385CcA02e8F87c08Dd8ab12C4447F10fa5fd5BDd` holds ~0.0199 Arbitrum
+> Sepolia ETH remaining. Explorer: https://sepolia.arbiscan.io
 > The Anvil dry-run described under "Deployment" is a **local dry run
 > only — it is NOT a real deployment**, and no contract addresses on
 > Arbitrum Sepolia exist yet. `app/src/lib/deployment.json` still holds
@@ -206,7 +206,7 @@ Done:
 
 Still missing:
 
-- [ ] **Fund the deployer + deploy to Arbitrum Sepolia** (blocked on faucet funding — see above)
+- [x] **Fund the deployer + deploy to Arbitrum Sepolia** — done 21 Nov 22:26 WIB; both contracts live + Sourcify-verified (see above)
 - [ ] **Sourcify verification** of the deployed contracts (command above; record status here)
 - [ ] **Live demo hosting** (e.g. Vercel — the app is a static Vite build in `app/dist/`)
 - [ ] **Demo video** (record from the script; must show the full loop incl. the on-chain tx)

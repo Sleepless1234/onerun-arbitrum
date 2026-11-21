@@ -1,1 +1,9 @@
-{"chainId":421614,"chainName":"Arbitrum Sepolia","deployedAt":null,"deployer":null,"leaderboard":"0x0000000000000000000000000000000000000000","note":"Placeholder — overwritten by contracts/script/Deploy.s.sol when the contracts are deployed to Arbitrum Sepolia. While the addresses are zero, the app runs in offline practice mode.","streakBadge":"0x0000000000000000000000000000000000000000"}
+{
+  "chainId": 421614,
+  "chainName": "Arbitrum Sepolia",
+  "leaderboard": "0x14caa6b29463583e05d15cf6ad662f6092a1edf4",
+  "streakBadge": "0xb06e3baba413ac2de2339bf5ae5f59f1b437f608",
+  "deployer": "0x385cca02e8f87c08dd8ab12c4447f10fa5fd5bdd",
+  "deployedAt": "2026-11-21T15:26:05.004Z",
+  "explorer": "https://sepolia.arbiscan.io"
+}
