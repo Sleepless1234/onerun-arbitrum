@@ -1,7 +1,8 @@
 /**
- * UI smoke test: mounts the real <App /> in jsdom (offline practice mode —
- * the contracts are not configured in deployment.json, exactly like a
- * fresh checkout) and walks the start -> play flow with real DOM events.
+ * UI smoke test: mounts the real <App /> in jsdom (contracts are
+ * configured in deployment.json, so the initial load does a live Sepolia
+ * read — falling back to offline practice mode if the RPC is
+ * unreachable) and walks the start -> play flow with real DOM events.
  * This catches wiring crashes that the pure-logic tests cannot; it does
  * not verify canvas pixels.
  *
@@ -26,6 +27,23 @@ async function flush(): Promise<void> {
   }
 }
 
+// The app now ships with real contract addresses in deployment.json, so
+// the initial load does a live Sepolia read (10s timeout) before showing
+// the start screen. Poll with real timers until it lands instead of
+// assuming the instant offline fallback of a fresh checkout.
+async function waitForStart(container: HTMLElement): Promise<void> {
+  const deadline = Date.now() + 20_000;
+  for (;;) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    });
+    if (container.textContent?.includes('ONE RUN')) return;
+    if (Date.now() > deadline) {
+      throw new Error('Start screen did not appear within 20s');
+    }
+  }
+}
+
 function findButton(container: HTMLElement, text: string): HTMLButtonElement {
   const buttons = [...container.querySelectorAll('button')];
   const found = buttons.find((b) => b.textContent?.includes(text));
@@ -33,7 +51,7 @@ function findButton(container: HTMLElement, text: string): HTMLButtonElement {
   return found;
 }
 
-describe('App smoke test (offline practice mode)', () => {
+describe('App smoke test', () => {
   let container: HTMLDivElement;
   let root: Root | null = null;
 
@@ -61,12 +79,13 @@ describe('App smoke test (offline practice mode)', () => {
     await act(async () => {
       root?.render(<App />);
     });
-    await flush();
+    await waitForStart(container);
 
-    // Start screen (offline practice mode — no contracts configured).
+    // Start screen (contracts configured — the live Sepolia read
+    // verifies today's seed; offline fallback shows 'Practice mode').
     expect(container.textContent).toContain('ONE RUN');
     expect(container.textContent).toContain('Enter the dungeon');
-    expect(container.textContent).toContain('Practice mode');
+    expect(container.textContent).toContain('seed is verified on-chain');
 
     // Enter the dungeon.
     await act(async () => {

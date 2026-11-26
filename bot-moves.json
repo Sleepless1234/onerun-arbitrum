@@ -1,0 +1,68 @@
+{
+  "date": "2026-11-25",
+  "phase": "won",
+  "score": 560,
+  "kills": 2,
+  "coins": 2,
+  "turns": 10,
+  "actions": [
+    {
+      "type": "move",
+      "dx": -1,
+      "dy": 0
+    },
+    {
+      "type": "move",
+      "dx": -1,
+      "dy": 0
+    },
+    {
+      "type": "move",
+      "dx": 0,
+      "dy": -1
+    },
+    {
+      "type": "move",
+      "dx": -1,
+      "dy": 0
+    },
+    {
+      "type": "move",
+      "dx": -1,
+      "dy": 0
+    },
+    {
+      "type": "move",
+      "dx": -1,
+      "dy": 0
+    },
+    {
+      "type": "move",
+      "dx": -1,
+      "dy": 0
+    },
+    {
+      "type": "move",
+      "dx": -1,
+      "dy": 0
+    },
+    {
+      "type": "move",
+      "dx": -1,
+      "dy": 0
+    },
+    {
+      "type": "move",
+      "dx": -1,
+      "dy": 0
+    }
+  ],
+  "scores": {
+    "kills": 140,
+    "coins": 100,
+    "combo": 0,
+    "escape": 200,
+    "hp": 30,
+    "turns": 90
+  }
+}

@@ -17,11 +17,11 @@ category as a stretch. There is no gaming track in this format; see
 > pre-committed for days 20779–20808. Deployer
 > `0x385CcA02e8F87c08Dd8ab12C4447F10fa5fd5BDd` holds ~0.0199 Arbitrum
 > Sepolia ETH remaining. Explorer: https://sepolia.arbiscan.io
-> The Anvil dry-run described under "Deployment" is a **local dry run
-> only — it is NOT a real deployment**, and no contract addresses on
-> Arbitrum Sepolia exist yet. `app/src/lib/deployment.json` still holds
-> the zero-address placeholder, so the app currently runs in offline
-> practice mode.
+> The Anvil dry-run described under "Deployment" was a **local dry run
+> only** that preceded the real deployment above. `app/src/lib/deployment.json`
+> holds the live Arbitrum Sepolia addresses, so the app reads the on-chain
+> seed verification and leaderboard by default; it falls back to offline
+> practice mode only when no wallet or RPC is reachable.
 
 ## What it is
 
@@ -46,7 +46,7 @@ arbitrum-dubai/
 │   │                            seeded dungeon gen + solver, modifiers, scoring
 │   ├── src/game/                engine, canvas renderer, HUD, D-pad, leaderboard, result card
 │   ├── src/lib/chain.ts         viem over window.ethereum: reads, commit/reveal, badge claim
-│   └── src/lib/deployment.json  deployed contract addresses (zero addresses until deploy)
+│   └── src/lib/deployment.json  deployed Arbitrum Sepolia contract addresses (live)
 ├── contracts/                   Foundry project (Solidity 0.8.24)
 │   ├── src/OneRunLeaderboard.sol
 │   ├── src/StreakBadge.sol      soulbound 7-day streak badge (minimal ERC-721)
@@ -151,13 +151,14 @@ npx vitest run src/lib/chain.live.test.ts
 
 ## Deployment
 
-**Status: pending funding.** The deployer is a fresh throwaway keypair
+**Status: DEPLOYED to Arbitrum Sepolia on 21 Nov 2026 22:26 WIB** (see the
+banner at the top for addresses). The deployer is a fresh throwaway keypair
 generated for this project only. Its private key lives in
 `contracts/.deployer-key` (mode 600, gitignored) and is **never printed**
 anywhere. The public address is
-`0x385CcA02e8F87c08Dd8ab12C4447F10fa5fd5BDd` — it needs Arbitrum Sepolia
-ETH for gas (estimated ~0.006 ETH for the full deploy script at Anvil gas
-prices; a 0.05 ETH faucet drip is more than enough).
+`0x385CcA02e8F87c08Dd8ab12C4447F10fa5fd5BDd` — it was funded from testnet
+faucets (0.05 Sepolia ETH via the Google Cloud faucet, then bridged/held as
+Arbitrum Sepolia ETH; ~0.0199 ETH remained after deploy).
 
 Faucet attempts (21 Nov 2026, all via API/curl — no browser):
 Triangle (suspended), QuickNode (requires a mainnet balance on the wallet),
@@ -207,9 +208,10 @@ Done:
 Still missing:
 
 - [x] **Fund the deployer + deploy to Arbitrum Sepolia** — done 21 Nov 22:26 WIB; both contracts live + Sourcify-verified (see above)
-- [ ] **Sourcify verification** of the deployed contracts (command above; record status here)
+- [x] **Sourcify verification** of the deployed contracts — done, both `exact_match` (21 Nov 2026)
 - [ ] **Live demo hosting** (e.g. Vercel — the app is a static Vite build in `app/dist/`)
 - [ ] **Demo video** (record from the script; must show the full loop incl. the on-chain tx)
+  - Gameplay demo RECORDED 25 Nov 2026 (`demo-video.mp4`, 24s, 1920×1080): start screen with the live "seed verified on-chain" badge → bot playthrough of the 25 Nov dungeon (Glass Heart) → escape, FINAL SCORE 433 → "Connect wallet to submit your score" shown, NOT clicked. No wallet, no transactions. **Still missing for the full script Scene 3:** the commit → reveal wallet popups + Arbiscan reveal — needs a funded Sepolia wallet + 2 txs (not done here; no transactions were sent).
 - [ ] **Pitch video** (separate HackQuest field)
 - [x] **Cover image** for the HackQuest project page — done 21 Nov 22:31 WIB (`cover.png`, committed)
 - [ ] **HackQuest account + registration** (deadline 5 Dec 2026 per brief — verify on the listing)
