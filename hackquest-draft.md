@@ -1,10 +1,12 @@
-# HackQuest project page — DRAFT (paste-ready, 25 Nov 2026)
+# HackQuest project page — SUBMISSION-READY (updated 28 Nov 2026)
 
 > Prepared for the Arbitrum Open House Dubai: Online Buildathon.
 > Registration until 5 Dec 2026, submissions close 6 Dec 2026 (per brief —
 > VERIFY both dates on the HackQuest listing before submitting).
 > Category: Open (Best Promising Products lane — there is no gaming track).
-> Still needed before submit: live demo URL, public GitHub URL, pitch video URL.
+> DONE 28 Nov: live demo URL + public GitHub URL (below). Still needed:
+> HackQuest account + registration, pitch video upload (pitch-video.mp4
+> is recorded locally, 75s).
 
 ## Project name
 One Run — a daily dungeon, one life (Arbitrum)
@@ -41,14 +43,20 @@ that baseline verbatim; every commit after it is the in-window Arbitrum
 work (standalone web app, smart contracts, wallet integration, on-chain
 leaderboard, seed verification, soulbound badge).
 
-## Links (fill in at submit time)
-- Live demo: [TODO — Vercel/Netlify URL of app/dist]
-- GitHub (public): [TODO — push this repo; .deployer-key is gitignored]
-- Demo video (gameplay, 24s): demo-video.mp4 — [TODO upload; full Scene 3
-  commit/reveal footage still needs a funded Sepolia wallet + 2 txs]
-- Pitch video (60–90s, separate field): [TODO — script in
-  docs/demo-video-script.md]
-- Cover image: cover.png
+## Links
+- Live demo: https://sleepless1234.github.io/onerun-arbitrum/
+  (GitHub Pages, gh-pages branch; verified HTTP 200, 28 Nov 2026)
+- GitHub (public): https://github.com/Sleepless1234/onerun-arbitrum
+  (pushed 28 Nov 2026; .deployer-key verified NOT included;
+  tag `reddit-baseline` pushed)
+- Demo video (gameplay, 24s): demo-video.mp4 in repo root —
+  https://github.com/Sleepless1234/onerun-arbitrum/blob/main/demo-video.mp4
+  [optional upload to YouTube for the form; full Scene 3 commit/reveal
+  footage still needs a funded Sepolia wallet + 2 txs]
+- Pitch video (75s, separate field): pitch-video.mp4 in repo root —
+  https://github.com/Sleepless1234/onerun-arbitrum/blob/main/pitch-video.mp4
+  [upload to YouTube if the form needs a video URL]
+- Cover image: cover.png in repo root
 
 ## Contracts (Arbitrum Sepolia, chain 421614, Sourcify exact_match)
 - OneRunLeaderboard: 0x14cAa6B29463583E05d15cF6Ad662f6092a1Edf4
@@ -70,10 +78,10 @@ leaderboard, seed verification, soulbound badge).
    End card: demo URL + contract links.
 
 ## Submission checklist
-- [ ] Create HackQuest account (soundstream1980@gmail.com) + register (by 5 Dec)
-- [ ] Deploy app/dist to Vercel/Netlify → paste live demo URL above
-- [ ] Push repo to public GitHub (confirm .deployer-key NOT included) → paste URL
-- [ ] Record Scene 3 (commit/reveal with funded Sepolia wallet) + pitch video → upload
-- [ ] Verify submission/registration dates on the HackQuest listing
-- [ ] Submit before 6 Dec 2026
+- [ ] Create HackQuest account (soundstream1980@gmail.com) + register (by 5 Dec) — BROWSER STEP (parent agent)
+- [x] Deploy app/dist → live demo URL (GitHub Pages, 28 Nov 2026)
+- [x] Push repo to public GitHub (confirmed .deployer-key NOT included, 28 Nov 2026)
+- [x] Pitch video recorded (pitch-video.mp4, 75s, in repo) — upload to YouTube if form needs URL
+- [ ] Verify submission/registration dates on the HackQuest listing — BROWSER STEP
+- [ ] Submit before 6 Dec 2026 — BROWSER STEP
 - [ ] Mainnet: NOT now — post-win milestone only, needs explicit approval + real ETH
