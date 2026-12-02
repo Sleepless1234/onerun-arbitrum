@@ -1,1 +1,26 @@
 @import 'tailwindcss';
+
+/* One Run shell: obsidian-brown, always dark — in a browser and inside
+   Telegram. Safe-area insets keep the game clear of notches and the
+   Telegram header. */
+html,
+body {
+  background-color: #17120e;
+  overscroll-behavior-y: none;
+}
+
+body {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* Gilded display title. */
+.gold-title {
+  background: linear-gradient(180deg, #ffe9b8 0%, #f5b942 45%, #c99327 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 2px 18px rgba(245, 185, 66, 0.15);
+}

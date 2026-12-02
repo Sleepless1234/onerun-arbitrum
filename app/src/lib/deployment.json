@@ -3,6 +3,7 @@
   "chainName": "Arbitrum Sepolia",
   "leaderboard": "0x14caa6b29463583e05d15cf6ad662f6092a1edf4",
   "streakBadge": "0xb06e3baba413ac2de2339bf5ae5f59f1b437f608",
+  "entitlements": "0xE9F5342F85f9C512f93A0B4CE8f8f4006242cA0F",
   "deployer": "0x385cca02e8f87c08dd8ab12c4447f10fa5fd5bdd",
   "deployedAt": "2026-11-21T15:26:05.004Z",
   "explorer": "https://sepolia.arbiscan.io"

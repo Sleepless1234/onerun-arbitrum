@@ -33,11 +33,15 @@ export const EXPLORER_URL = 'https://sepolia.arbiscan.io';
 
 export const LEADERBOARD_ADDRESS = deployment.leaderboard as Address;
 export const STREAK_BADGE_ADDRESS = deployment.streakBadge as Address;
+export const ENTITLEMENTS_ADDRESS = deployment.entitlements as Address;
 
 /** True once `contracts/script/Deploy.s.sol` has run and the addresses
  * were written into deployment.json. */
 export const isContractConfigured =
   LEADERBOARD_ADDRESS !== zeroAddress && STREAK_BADGE_ADDRESS !== zeroAddress;
+
+/** True once OneRunEntitlements is deployed (cosmetics / season pass). */
+export const isEntitlementsConfigured = ENTITLEMENTS_ADDRESS !== zeroAddress;
 
 /** Minimal ABI — must match contracts/src/OneRunLeaderboard.sol. */
 export const LEADERBOARD_ABI = [
@@ -193,6 +197,44 @@ export const STREAK_BADGE_ABI = [
     stateMutability: 'view',
     inputs: [],
     outputs: [{ name: '', type: 'uint32' }],
+  },
+] as const;
+
+/** Minimal ABI — must match contracts/src/OneRunEntitlements.sol. */
+export const ENTITLEMENTS_ABI = [
+  {
+    type: 'function',
+    name: 'mockPurchase',
+    stateMutability: 'nonpayable',
+    inputs: [{ name: 'entitlementId', type: 'bytes32' }],
+    outputs: [],
+  },
+  {
+    type: 'function',
+    name: 'hasEntitlement',
+    stateMutability: 'view',
+    inputs: [
+      { name: 'player', type: 'address' },
+      { name: 'entitlementId', type: 'bytes32' },
+    ],
+    outputs: [{ name: '', type: 'bool' }],
+  },
+  {
+    type: 'function',
+    name: 'hasEntitlements',
+    stateMutability: 'view',
+    inputs: [
+      { name: 'player', type: 'address' },
+      { name: 'entitlementIds', type: 'bytes32[]' },
+    ],
+    outputs: [{ name: 'owned', type: 'bool[]' }],
+  },
+  {
+    type: 'function',
+    name: 'entitlementCount',
+    stateMutability: 'view',
+    inputs: [{ name: 'player', type: 'address' }],
+    outputs: [{ name: '', type: 'uint256' }],
   },
 ] as const;
 

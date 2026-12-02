@@ -13,6 +13,7 @@ category as a stretch. There is no gaming track in this format; see
 > **Deployment status: DEPLOYED to Arbitrum Sepolia (chain 421614) on 21 Nov 2026 22:26 WIB.**
 > OneRunLeaderboard: `0x14cAa6B29463583E05d15cF6Ad662f6092a1Edf4`
 > StreakBadge: `0xb06e3bABa413Ac2DE2339BF5AE5f59f1B437f608`
+> OneRunEntitlements: `0xE9F5342F85f9C512f93A0B4CE8f8f4006242cA0F` (deployed 2 Dec 2026, Phase 1 cosmetics — testnet only)
 > Both contracts Sourcify-verified (exact_match). Seed commitments
 > pre-committed for days 20779–20808. Deployer
 > `0x385CcA02e8F87c08Dd8ab12C4447F10fa5fd5BDd` holds ~0.0199 Arbitrum
@@ -44,16 +45,24 @@ arbitrum-dubai/
 ├── app/                         standalone web app (Vite + React 19 + Tailwind 4, no Devvit)
 │   ├── src/shared/              game logic reused from the Reddit version:
 │   │                            seeded dungeon gen + solver, modifiers, scoring
-│   ├── src/game/                engine, canvas renderer, HUD, D-pad, leaderboard, result card
+│   ├── src/game/                engine, canvas renderer, HUD, D-pad, leaderboard, result card,
+│   │                            skins, wardrobe, season pass
 │   ├── src/lib/chain.ts         viem over window.ethereum: reads, commit/reveal, badge claim
+│   ├── src/lib/telegram.ts      Telegram Mini App shell (init, haptics, theme, user)
+│   ├── src/lib/entitlements.ts  cosmetic ownership: on-chain + local testnet-preview grants
+│   ├── src/lib/season.ts        Season of Embers: XP tiers, free/premium reward tracks
 │   └── src/lib/deployment.json  deployed Arbitrum Sepolia contract addresses (live)
 ├── contracts/                   Foundry project (Solidity 0.8.24)
 │   ├── src/OneRunLeaderboard.sol
 │   ├── src/StreakBadge.sol      soulbound 7-day streak badge (minimal ERC-721)
-│   ├── test/                    38 forge tests
+│   ├── src/OneRunEntitlements.sol  soulbound cosmetic entitlements (testnet mock purchase)
+│   ├── test/                    45 forge tests
 │   ├── script/Deploy.s.sol      Sepolia deploy + 30 days of seed pre-commitments
+│   ├── script/DeployEntitlements.s.sol  entitlements deploy (chain-id guarded to 421614)
 │   └── scripts/write-deployment.mjs
-└── docs/demo-video-script.md    60–90s demo video outline
+└── docs/
+    ├── demo-video-script.md     60–90s demo video outline
+    └── TOURNAMENT-DESIGN.md     weekly skill tournament design (cosmetic prizes only)
 ```
 
 ### How the daily seed / leaderboard flow works
@@ -100,6 +109,52 @@ on-chain guarantees are exactly: the dungeon seed was fixed before the day
 started, each player's best score per day is tamper-evident, and streaks
 are computed from recorded play days. Do not overclaim beyond this.
 
+## Cosmetics, season pass & Telegram (Phase 1 — flagship build)
+
+One Run is also the team's flagship casual-game product: people pay for
+entertainment they enjoy — cosmetics and a season pass — never for
+financial returns. Phase 1 (2 Dec 2026) builds that layer on testnet.
+
+### Monetization model (entertainment only)
+
+- **Cosmetic skins** (Wardrobe): six delver cloaks, purely visual. They
+  never change stats, scores, or leaderboard standing.
+- **Season pass — "Season of Embers"**: 10 tiers, XP = run score. The
+  free track rewards everyone (Verdant/Ember cloaks, titles); the
+  premium track adds Moonlit/Gilded/Void cloaks and a title. On testnet
+  the premium unlock is a **free mock purchase, labeled as a testnet
+  preview everywhere** — no payment rail exists in Phase 1. A production
+  version would gate the same entitlement behind a real purchase.
+- **Weekly skill tournament** (design only, [docs/TOURNAMENT-DESIGN.md](docs/TOURNAMENT-DESIGN.md)):
+  best-3-of-7 daily scores from the existing commit/reveal data; prizes
+  are a soulbound badge and an exclusive cloak. No entry fee, no cash.
+- **No token, no prices, no earnings language anywhere.** Cosmetics and
+  badges are soulbound identity, not assets.
+
+### Entitlements: on-chain, soulbound
+
+`OneRunEntitlements` (Arbitrum Sepolia, testnet only — the deploy script
+refuses any other chain) records who owns which cosmetic
+(`keccak256(slug)`, e.g. `skin:ember-cloak`). There is no transfer
+function: entitlements can never leave their wallet, matching the
+StreakBadge philosophy. The `mockPurchase` grant path is free on testnet
+so the full unlock flow can be exercised end-to-end; it must never exist
+on a network with real value. When no wallet is available (e.g. inside
+Telegram), grants fall back to localStorage and are labeled "local
+preview" in the UI — they do not sync across devices and are not
+on-chain proof.
+
+### Telegram Mini App
+
+The same static build runs as a Telegram Mini App: `index.html` loads the
+Telegram WebApp SDK, `src/lib/telegram.ts` handles `ready()`/`expand()`,
+shell colors, safe areas, and haptics on game events. Inside Telegram
+there is normally no injected wallet, so the game, wardrobe, and season
+pass run fully in local mode; on-chain submission is offered via an
+"Open in wallet browser" handoff. The Telegram user's name is used for a
+greeting only — `initData` is **not** validated in Phase 1 (that needs a
+bot backend; see "Pending user steps" in FLAGSHIP-PHASE1-REPORT.md).
+
 ## Provenance (existing product, in-window development)
 
 One Run already exists as a Reddit game (Devvit) built for the "Game of
@@ -128,14 +183,21 @@ connects to Arbitrum Sepolia automatically; connect any injected wallet
 (MetaMask etc.) to submit scores. Without a wallet or a reachable contract,
 the game is fully playable in offline practice mode.
 
+**As a Telegram Mini App:** serve the same build over HTTPS (e.g. the
+GitHub Pages demo), create a bot with @BotFather, and set the bot's menu
+button / Mini App URL to the page. No code changes are needed — the app
+detects Telegram at runtime. Inside Telegram, on-chain actions degrade to
+local mode with a wallet-browser handoff button.
+
 ## Tests & checks
 
 ```bash
-# Contracts (38 tests)
+# Contracts (45 tests)
 cd contracts && forge test
 
-# Web app (15 tests: 10 reused game tests + 5 chain hash/day tests;
-# the live integration test is skipped unless LIVE_* env is set)
+# Web app (32 tests: reused game tests + chain hash/day tests + season,
+# entitlements, and Telegram-shell tests; the live integration test is
+# skipped unless LIVE_* env is set)
 cd app && npm run test:unit && npm run test:types && npm run lint && npm run build
 ```
 
@@ -189,6 +251,16 @@ forge verify-contract --chain 421614 --verifier sourcify \
   <LEADERBOARD_ADDRESS> src/OneRunLeaderboard.sol:OneRunLeaderboard
 forge verify-contract --chain 421614 --verifier sourcify \
   <BADGE_ADDRESS> src/StreakBadge.sol:StreakBadge
+```
+
+The Phase 1 entitlements contract deploys separately (done 2 Dec 2026 →
+`0xE9F5342F85f9C512f93A0B4CE8f8f4006242cA0F`):
+
+```bash
+cd contracts
+export DEPLOYER_KEY=$(jq -r '.data[0].private_key' .deployer-key)
+forge script script/DeployEntitlements.s.sol --rpc-url arbitrum-sepolia --broadcast
+# then set "entitlements" in app/src/lib/deployment.json to the logged address
 ```
 
 **Never deploy to Arbitrum One mainnet** without explicit user approval

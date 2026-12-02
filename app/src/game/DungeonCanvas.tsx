@@ -6,16 +6,20 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import type { GameState } from './engine';
 import { drawBoard, type Floater } from './render';
+import type { SkinPalette } from './skins';
+import { hapticImpact, hapticNotify } from '../lib/telegram';
 
 type Props = {
   state: GameState;
   interactive: boolean;
+  /** Equipped cosmetic skin palette. */
+  skin: SkinPalette;
   onMove: (dx: number, dy: number) => void;
   onWait: () => void;
   onBlast: () => void;
 };
 
-export function DungeonCanvas({ state, interactive, onMove, onWait, onBlast }: Props) {
+export function DungeonCanvas({ state, interactive, skin, onMove, onWait, onBlast }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [cssWidth, setCssWidth] = useState(0);
@@ -24,6 +28,7 @@ export function DungeonCanvas({ state, interactive, onMove, onWait, onBlast }: P
   const stateRef = useRef(state);
   const hoverRef = useRef(hover);
   const interactiveRef = useRef(interactive);
+  const skinRef = useRef(skin);
   const callbacksRef = useRef({ onMove, onWait, onBlast });
 
   // Keep the refs pointing at the latest values (after render, not during).
@@ -31,6 +36,7 @@ export function DungeonCanvas({ state, interactive, onMove, onWait, onBlast }: P
     stateRef.current = state;
     hoverRef.current = hover;
     interactiveRef.current = interactive;
+    skinRef.current = skin;
     callbacksRef.current = { onMove, onWait, onBlast };
   });
   const floatersRef = useRef<Floater[]>([]);
@@ -51,7 +57,12 @@ export function DungeonCanvas({ state, interactive, onMove, onWait, onBlast }: P
           born: now,
         });
       }
-      if (event.kind === 'hurt') flashAtRef.current = now;
+      if (event.kind === 'hurt') {
+        flashAtRef.current = now;
+        hapticImpact('heavy');
+      }
+      if (event.kind === 'kill') hapticImpact('medium');
+      if (event.kind === 'pickup') hapticImpact('light');
       if (
         (event.kind === 'attack' || event.kind === 'kill') &&
         event.x !== undefined &&
@@ -64,6 +75,7 @@ export function DungeonCanvas({ state, interactive, onMove, onWait, onBlast }: P
         };
       }
       if (event.kind === 'secret' && event.x !== undefined && event.y !== undefined) {
+        hapticNotify('success');
         floatersRef.current.push({
           x: event.x,
           y: event.y,
@@ -110,6 +122,7 @@ export function DungeonCanvas({ state, interactive, onMove, onWait, onBlast }: P
         flashAt: flashAtRef.current,
         lunge: lungeRef.current,
         hover: hoverRef.current,
+        skin: skinRef.current,
       });
       raf = requestAnimationFrame(draw);
     };

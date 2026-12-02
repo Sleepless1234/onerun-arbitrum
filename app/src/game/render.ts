@@ -5,6 +5,7 @@
  */
 import { tileAt, type Tile } from '../shared/dungeon';
 import type { GameState } from './engine';
+import type { SkinPalette } from './skins';
 
 export type Floater = {
   x: number;
@@ -27,6 +28,8 @@ export type RenderOptions = {
   lunge: { dx: number; dy: number; at: number } | null;
   /** Tile currently hovered (tap target highlight), or null. */
   hover: { x: number; y: number } | null;
+  /** Equipped cosmetic skin palette for the player. */
+  skin: SkinPalette;
 };
 
 const PALETTE = {
@@ -421,7 +424,8 @@ function drawPlayer(
   y: number,
   t: number,
   time: number,
-  lunge: { dx: number; dy: number; at: number } | null
+  lunge: { dx: number; dy: number; at: number } | null,
+  skin: SkinPalette
 ): void {
   let ox = 0;
   let oy = 0;
@@ -437,19 +441,19 @@ function drawPlayer(
   const cy = y * t + t / 2 + oy;
   const bob = Math.sin(time / 500) * t * 0.015;
   // Soft ring under the player.
-  ctx.fillStyle = 'rgba(245, 185, 66, 0.18)';
+  ctx.fillStyle = skin.ring;
   ctx.beginPath();
   ctx.ellipse(cx, y * t + t * 0.82, t * 0.32, t * 0.1, 0, 0, Math.PI * 2);
   ctx.fill();
   // Cloak.
-  ctx.fillStyle = PALETTE.playerCloakDark;
+  ctx.fillStyle = skin.cloakDark;
   ctx.beginPath();
   ctx.moveTo(cx - t * 0.3, cy + t * 0.34);
   ctx.lineTo(cx, cy - t * 0.26 + bob);
   ctx.lineTo(cx + t * 0.3, cy + t * 0.34);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = PALETTE.playerCloak;
+  ctx.fillStyle = skin.cloak;
   ctx.beginPath();
   ctx.moveTo(cx - t * 0.26, cy + t * 0.32);
   ctx.lineTo(cx, cy - t * 0.24 + bob);
@@ -457,7 +461,7 @@ function drawPlayer(
   ctx.closePath();
   ctx.fill();
   // Hood + face.
-  ctx.fillStyle = PALETTE.playerHood;
+  ctx.fillStyle = skin.hood;
   ctx.beginPath();
   ctx.arc(cx, cy - t * 0.16 + bob, t * 0.17, 0, Math.PI * 2);
   ctx.fill();
@@ -476,7 +480,7 @@ function drawPlayer(
     cy + t * 0.1,
     t * 0.55 * pulse
   );
-  glow.addColorStop(0, 'rgba(255, 190, 90, 0.5)');
+  glow.addColorStop(0, skin.glow);
   glow.addColorStop(1, 'rgba(255, 190, 90, 0)');
   ctx.fillStyle = glow;
   ctx.beginPath();
@@ -492,7 +496,7 @@ export function drawBoard(
   ctx: CanvasRenderingContext2D,
   opts: RenderOptions
 ): void {
-  const { state, tile: t, time, floaters, flashAt, lunge, hover } = opts;
+  const { state, tile: t, time, floaters, flashAt, lunge, hover, skin } = opts;
   const w = state.dungeon.width * t;
   const h = state.dungeon.height * t;
   ctx.clearRect(0, 0, w, h);
@@ -540,7 +544,7 @@ export function drawBoard(
 
   // Player (hidden once dead — the dungeon claims them).
   if (state.phase !== 'dead') {
-    drawPlayer(ctx, state.player.x, state.player.y, t, time, lunge);
+    drawPlayer(ctx, state.player.x, state.player.y, t, time, lunge, skin);
   }
 
   // Lantern light: a soft radial light around the player, gentle vignette.

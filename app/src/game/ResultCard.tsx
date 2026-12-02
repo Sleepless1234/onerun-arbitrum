@@ -36,6 +36,8 @@ type Props = {
   submit: OnChainSubmit;
   onSubmit: () => void;
   walletConnected: boolean;
+  /** False when this browser has no injected wallet (e.g. Telegram). */
+  walletAvailable: boolean;
   connecting: boolean;
   onConnect: () => void;
   tomorrow: DailyModifier;
@@ -50,6 +52,7 @@ export function ResultCard({
   submit,
   onSubmit,
   walletConnected,
+  walletAvailable,
   connecting,
   onConnect,
   tomorrow,
@@ -196,7 +199,7 @@ export function ResultCard({
                   ? 'Step 2 of 2: revealing…'
                   : 'Submit score on-chain'}
             </button>
-          ) : (
+          ) : walletAvailable ? (
             <button
               type="button"
               className="w-full rounded-xl bg-[#f5b942] py-3 text-base font-extrabold text-[#17120e] shadow-[0_2px_0_#8a6414] transition active:translate-y-px disabled:opacity-60 disabled:pointer-events-none"
@@ -205,6 +208,11 @@ export function ResultCard({
             >
               {connecting ? 'Connecting wallet…' : 'Connect wallet to submit your score'}
             </button>
+          ) : (
+            <p className="rounded-xl bg-[#241b13] px-4 py-3 text-center text-sm text-[#c9b18c]">
+              This run lives on this device. Open One Run in a wallet browser to put scores
+              on-chain — your wardrobe and season progress travel with you here.
+            </p>
           )}
           <p className="mt-2 text-center text-xs text-[#8a7355]">
             Two small transactions on Arbitrum Sepolia: a commit, then a reveal. Only your

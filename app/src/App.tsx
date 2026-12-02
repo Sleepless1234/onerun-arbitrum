@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Address } from 'viem';
 import { generateDailyDungeon } from './shared/dungeon';
 import { modifierForDay, modifierForTomorrow } from './shared/modifiers';
@@ -9,6 +9,27 @@ import { DPad } from './game/DPad';
 import { Hud } from './game/Hud';
 import { Leaderboard } from './game/Leaderboard';
 import { ResultCard, type BadgeState, type OnChainSubmit } from './game/ResultCard';
+import { Wardrobe } from './game/Wardrobe';
+import { SeasonPass } from './game/SeasonPass';
+import { DEFAULT_SKIN_ID, skinById, skinSlug } from './game/skins';
+import {
+  initTelegram,
+  isInTelegram,
+  telegramUser,
+  hapticNotify,
+  hapticSelection,
+  openExternal,
+} from './lib/telegram';
+import {
+  addSeasonXp,
+  equippedSkinId as storedEquippedSkinId,
+  fetchOwnership,
+  grantEntitlement,
+  seasonXp as storedSeasonXp,
+  setEquippedSkinId,
+  type Ownership,
+} from './lib/entitlements';
+import { PREMIUM_PASS_SLUG, type SeasonReward } from './lib/season';
 import {
   CHAIN,
   LEADERBOARD_ABI,
@@ -95,6 +116,25 @@ export const App = () => {
   const [game, setGame] = useState<GameState | null>(null);
   const [submit, setSubmit] = useState<OnChainSubmit>(IDLE_SUBMIT);
 
+  // Telegram shell + cosmetics (Phase 1). Telegram values are display
+  // only; ownership comes from entitlements (on-chain or local preview).
+  const [inTelegram] = useState(() => isInTelegram());
+  const [tgUser] = useState(() => telegramUser());
+  const [ownership, setOwnership] = useState<Ownership>({
+    owned: new Set(),
+    onChain: new Set(),
+    localOnly: new Set(),
+  });
+  const [equippedSkin, setEquippedSkin] = useState<string>(
+    () => storedEquippedSkinId() ?? DEFAULT_SKIN_ID
+  );
+  const [xp, setXp] = useState<number>(() => storedSeasonXp());
+  const [granting, setGranting] = useState<ReadonlySet<string>>(new Set());
+  const [premiumBusy, setPremiumBusy] = useState(false);
+  const [grantNote, setGrantNote] = useState<string | null>(null);
+  /** Ensures season XP is credited once per finished run. */
+  const xpCreditedFor = useRef<GameState | null>(null);
+
   // The client always knows today's dungeon: the seed is just the UTC date.
   // The contract only adds the leaderboard, streaks and seed verification.
   const day = currentDayNumber();
@@ -173,12 +213,29 @@ export const App = () => {
     }
   }, []);
 
+  /** Refresh cosmetic ownership (local preview grants + on-chain when a
+   * wallet is connected). Never blocks the game. */
+  const refreshOwnership = useCallback(async (address: Address | null) => {
+    try {
+      setOwnership(await fetchOwnership(address));
+    } catch {
+      // RPC hiccup: fall back to whatever local grants exist.
+      setOwnership(await fetchOwnership(null).catch(() => ({
+        owned: new Set<string>(),
+        onChain: new Set<string>(),
+        localOnly: new Set<string>(),
+      })));
+    }
+  }, []);
+
   // Initial load. If the RPC is unreachable (or the contracts are not
   // deployed yet), fall back to offline practice mode: fully playable,
   // no submission.
   useEffect(() => {
+    initTelegram();
     let cancelled = false;
     const load = async () => {
+      void refreshOwnership(null);
       try {
         await loadChain(null);
         if (!cancelled) setScreen('start');
@@ -192,7 +249,7 @@ export const App = () => {
     return () => {
       cancelled = true;
     };
-  }, [loadChain]);
+  }, [loadChain, refreshOwnership]);
 
   // Follow wallet account changes (MetaMask etc.).
   useEffect(() => {
@@ -209,13 +266,18 @@ export const App = () => {
     const handler = (accounts: string[]) => {
       const next = accounts[0] as Address | undefined;
       setWallet(next ?? null);
-      if (next) void loadChain(next).catch(() => undefined);
+      if (next) {
+        void loadChain(next).catch(() => undefined);
+        void refreshOwnership(next);
+      } else {
+        void refreshOwnership(null);
+      }
     };
     ethereum.on('accountsChanged', handler);
     return () => {
       ethereum.removeListener?.('accountsChanged', handler);
     };
-  }, [loadChain]);
+  }, [loadChain, refreshOwnership]);
 
   const handleConnect = useCallback(async () => {
     setConnecting(true);
@@ -232,12 +294,13 @@ export const App = () => {
         // surface a clear error if the wallet stays on the wrong chain.
       }
       await loadChain(address).catch(() => undefined);
+      void refreshOwnership(address);
     } catch (error) {
       setConnectError(friendlyError(error));
     } finally {
       setConnecting(false);
     }
-  }, [loadChain]);
+  }, [loadChain, refreshOwnership]);
 
   const startRun = useCallback(() => {
     setSubmit(IDLE_SUBMIT);
@@ -255,11 +318,17 @@ export const App = () => {
     setGame((g) => (g ? lanternBlast(g) : g));
   }, []);
 
-  // When the run ends, show the result card after a short beat so the
-  // final board is visible. Submission is a deliberate user action
-  // (two wallet transactions), never automatic.
+  // When the run ends, credit season XP once (XP = run score) and show
+  // the result card after a short beat so the final board is visible.
+  // Submission is a deliberate user action (two wallet transactions),
+  // never automatic.
   useEffect(() => {
     if (!game || game.phase === 'playing' || screen !== 'playing') return;
+    if (xpCreditedFor.current !== game) {
+      xpCreditedFor.current = game;
+      setXp(addSeasonXp(game.score));
+      hapticNotify(game.phase === 'won' ? 'success' : 'error');
+    }
     const timer = window.setTimeout(() => setScreen('result'), 900);
     return () => window.clearTimeout(timer);
   }, [game, screen]);
@@ -358,6 +427,66 @@ export const App = () => {
     }
   }, [wallet]);
 
+  // --- Cosmetics (Phase 1) -------------------------------------------
+
+  const handleEquipSkin = useCallback((skinId: string) => {
+    setEquippedSkin(skinId);
+    setEquippedSkinId(skinId);
+    hapticSelection();
+  }, []);
+
+  /** Grant an entitlement slug, then refresh ownership. With a wallet
+   * this is a testnet transaction; without one, a local preview grant.
+   * The note tells the player exactly which happened. */
+  const handleGrant = useCallback(
+    async (slug: string, label: string) => {
+      setGranting((g) => new Set(g).add(slug));
+      setGrantNote(null);
+      try {
+        const where = await grantEntitlement(slug, wallet);
+        await refreshOwnership(wallet);
+        setGrantNote(
+          where === 'onchain'
+            ? `${label} unlocked on-chain (Arbitrum Sepolia testnet).`
+            : `${label} unlocked as a local testnet preview on this device.`
+        );
+        hapticNotify('success');
+      } catch (error) {
+        setGrantNote(friendlyError(error));
+      } finally {
+        setGranting((g) => {
+          const next = new Set(g);
+          next.delete(slug);
+          return next;
+        });
+      }
+    },
+    [wallet, refreshOwnership]
+  );
+
+  const handleGetPremium = useCallback(async () => {
+    setPremiumBusy(true);
+    try {
+      await handleGrant(PREMIUM_PASS_SLUG, 'Premium track');
+    } finally {
+      setPremiumBusy(false);
+    }
+  }, [handleGrant]);
+
+  const handleClaimReward = useCallback(
+    (reward: SeasonReward) => {
+      void handleGrant(reward.slug, reward.label);
+    },
+    [handleGrant]
+  );
+
+  const hasPremium = ownership.owned.has(PREMIUM_PASS_SLUG);
+  const equippedSkinDef = skinById(equippedSkin);
+  const equippedOwned =
+    equippedSkinDef.unlock.type === 'default' ||
+    ownership.owned.has(skinSlug(equippedSkinDef.id));
+  const activeSkin = equippedOwned ? equippedSkinDef : skinById(DEFAULT_SKIN_ID);
+
   const lastEvent =
     game && game.events.length > 0
       ? (game.events[game.events.length - 1]?.text ?? '')
@@ -392,10 +521,15 @@ export const App = () => {
             <div className="text-[11px] font-bold tracking-[0.3em] text-[#f5b942]">
               DAY {dayNum}
             </div>
-            <h1 className="mt-1 text-4xl font-extrabold tracking-tight">ONE RUN</h1>
+            <h1 className="gold-title mt-1 text-4xl font-extrabold tracking-tight">ONE RUN</h1>
             <p className="mt-1 text-sm text-[#c9b18c]">
               One dungeon. One life. One run a day — on Arbitrum.
             </p>
+            {inTelegram && tgUser && (
+              <p className="mt-1 text-xs font-semibold text-[#8a7355]">
+                Welcome, {tgUser.firstName} — your daily dungeon awaits.
+              </p>
+            )}
           </div>
 
           {/* Seed verification: the day's dungeon was fixed on-chain
@@ -468,7 +602,7 @@ export const App = () => {
                   </p>
                 )}
               </div>
-            ) : (
+            ) : hasInjectedWallet() ? (
               <div className="text-center">
                 <button
                   type="button"
@@ -485,6 +619,27 @@ export const App = () => {
                 </p>
                 {connectError && (
                   <p className="mt-1 text-xs text-[#e8a0a0]">{connectError}</p>
+                )}
+              </div>
+            ) : (
+              <div className="text-center">
+                <p className="text-sm font-semibold text-[#c9b18c]">
+                  {inTelegram
+                    ? 'You are playing inside Telegram — the full game, wardrobe, and season pass work here.'
+                    : 'No wallet detected in this browser — the full game works without one.'}
+                </p>
+                <p className="mt-1 text-xs text-[#8a7355]">
+                  On-chain scores, streaks, and badges need a wallet browser. Open this page
+                  there whenever you want your runs recorded on-chain.
+                </p>
+                {inTelegram && (
+                  <button
+                    type="button"
+                    className="mt-2.5 w-full rounded-xl bg-[#3a2b1c] py-2.5 text-sm font-extrabold text-[#f4e3c8] shadow-[0_2px_0_#17120e] transition active:translate-y-px"
+                    onClick={() => openExternal(window.location.href)}
+                  >
+                    Open in wallet browser
+                  </button>
                 )}
               </div>
             )}
@@ -561,6 +716,47 @@ export const App = () => {
             <div className="mt-1 text-base font-extrabold text-[#f5b942]">{tomorrow.name}</div>
             <p className="mt-0.5 text-sm text-[#c9b18c]">{tomorrow.description}</p>
           </div>
+
+          <div className="mt-6">
+            <Wardrobe
+              equippedSkinId={activeSkin.id}
+              ownedSlugs={ownership.owned}
+              onChainSlugs={ownership.onChain}
+              onEquip={handleEquipSkin}
+            />
+          </div>
+
+          <div className="mt-6">
+            <SeasonPass
+              xp={xp}
+              hasPremium={hasPremium}
+              ownedSlugs={ownership.owned}
+              granting={granting}
+              onGetPremium={() => void handleGetPremium()}
+              onClaim={handleClaimReward}
+              premiumBusy={premiumBusy}
+            />
+            {grantNote && (
+              <p className="mt-2 text-center text-xs font-semibold text-[#a8dba0]">{grantNote}</p>
+            )}
+          </div>
+
+          <div className="mt-6 rounded-xl border border-[#3a2b1c] bg-gradient-to-b from-[#2b2114] to-[#241b13] px-4 py-3 text-center">
+            <div className="text-[11px] font-semibold tracking-widest text-[#c9b18c]">
+              WEEKLY SKILL TOURNAMENT
+            </div>
+            <div className="mt-1 text-base font-extrabold text-[#f5b942]">Coming soon</div>
+            <p className="mt-0.5 text-sm leading-relaxed text-[#c9b18c]">
+              Seven daily dungeons, your best three scores count. Top delvers earn an
+              exclusive soulbound tournament badge and a cloak no pass can buy. Skill only —
+              no entry fees, no cash prizes.
+            </p>
+          </div>
+
+          <p className="mt-6 pb-2 text-center text-[11px] leading-relaxed text-[#5d4a33]">
+            One Run runs on Arbitrum Sepolia (testnet). Skins, titles, and badges are
+            cosmetics with no monetary value.
+          </p>
         </div>
       </div>
     );
@@ -584,6 +780,7 @@ export const App = () => {
             <DungeonCanvas
               state={game}
               interactive={playing}
+              skin={activeSkin.palette}
               onMove={handleMove}
               onWait={handleWait}
               onBlast={handleBlast}
@@ -629,6 +826,7 @@ export const App = () => {
             submit={submit}
             onSubmit={() => void handleSubmit()}
             walletConnected={wallet !== null}
+            walletAvailable={hasInjectedWallet()}
             connecting={connecting}
             onConnect={() => void handleConnect()}
             tomorrow={tomorrow}
@@ -636,6 +834,10 @@ export const App = () => {
             offline={offline}
             badge={badgeState}
           />
+          <p className="mt-3 text-center text-sm text-[#c9b18c]">
+            <span className="font-extrabold text-[#f5b942]">+{game.score} season XP</span>{' '}
+            earned — {xp.toLocaleString()} total in the Season of Embers.
+          </p>
           <div className="mt-6">
             <h2 className="mb-1 text-sm font-extrabold tracking-widest text-[#c9b18c]">
               TODAY&apos;S BOARD
